@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Exclusão Mútua - Sleep/Wakeup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Exclusão Mútua - Sleep/Wakeup</h1>
+    <nav>
+      <a href="#introducao">Introdução</a>
+      <a href="#teoria">Teoria</a>
+      <a href="#codigo">Exemplo em Código</a>
+      <a href="#conclusao">Conclusão</a>
+      <a href="#grupo">Nosso Grupo</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="introducao">
+      <h2>Introdução</h2>
+      <p>
+        Exclusão mútua garante que apenas um processo por vez tenha acesso
+        a um recurso crítico. No caso do método <strong>Sleep/Wakeup</strong>,
+        os processos podem "dormir" quando não conseguem prosseguir e ser
+        acordados por outros processos quando a condição mudar.
+      </p>
+    </section>
+
+    <section id="teoria">
+      <h2>Teoria</h2>
+      <p>
+        Um exemplo clássico é o problema do <strong>Produtor-Consumidor</strong>.
+        O produtor insere itens em um buffer e o consumidor retira. Sem
+        coordenação, pode haver <em>espera ocupada</em> ou <em>condições de corrida</em>.
+      </p>
+      <img src="imagens/fluxograma.png" alt="Fluxograma Produtor-Consumidor">
+      <p>
+        No modelo Sleep/Wakeup:
+        <ul>
+          <li>Se o buffer está cheio → o produtor chama <code>sleep()</code>.</li>
+          <li>Se o buffer está vazio → o consumidor chama <code>sleep()</code>.</li>
+          <li>Quando um processo altera o estado → ele chama <code>wakeup()</code> no outro.</li>
+        </ul>
+      </p>
+    </section>
+
+    <section id="codigo">
+      <h2>Exemplo em Código (Python)</h2>
+      <pre><code>
+import threading
+import time
+import random
+
+buffer = []
+buffer_size = 5
+lock = threading.Lock()
+not_empty = threading.Condition(lock)
+not_full = threading.Condition(lock)
+
+def produtor():
+    global buffer
+    while True:
+        item = random.randint(1, 100)
+        with not_full:
+            while len(buffer) == buffer_size:
+                print("Buffer cheio! Produtor dorme...")
+                not_full.wait()  # sleep
+            buffer.append(item)
+            print(f"Produtor produziu {item}")
+            not_empty.notify()  # acorda consumidor
+        time.sleep(random.random())
+
+def consumidor():
+    global buffer
+    while True:
+        with not_empty:
+            while not buffer:
+                print("Buffer vazio! Consumidor dorme...")
+                not_empty.wait()  # sleep
+            item = buffer.pop(0)
+            print(f"Consumidor consumiu {item}")
+            not_full.notify()  # acorda produtor
+        time.sleep(random.random())
+      </code></pre>
+    </section>
+
+    <section id="conclusao">
+      <h2>Conclusão</h2>
+      <p>
+        O método Sleep/Wakeup é eficiente pois evita espera ocupada e permite
+        que os processos "descansem" até que possam continuar. Porém, é
+        necessário cuidado para evitar o problema do <em>lost wakeup</em>.
+      </p>
+    </section>
+
+    <section id="grupo">
+      <h2>Integrantes</h2>
+      <ul>
+        <li>Alan Matos Mendes</li>
+        <li>João Guiherme Omena</li>
+        <li>Nathalia de Mello</li>
+        <li>Gabriela Monteiro Cruz</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Trabalho de Sistemas Operacionais - CESAR School</p>
+  </footer>
+</body>
+</html>
