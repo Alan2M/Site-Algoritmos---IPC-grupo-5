@@ -35,7 +35,6 @@
         O produtor insere itens em um buffer e o consumidor retira. Sem
         coordenação, pode haver <em>espera ocupada</em> ou <em>condições de corrida</em>.
       </p>
-      <img src="imagens/fluxograma.png" alt="Fluxograma Produtor-Consumidor">
       <p>
         No modelo Sleep/Wakeup:
         <ul>
@@ -47,42 +46,75 @@
     </section>
 
     <section id="codigo">
-      <h2>Exemplo em Código (Python)</h2>
+      <h2>Exemplo em Código</h2>
       <pre><code>
-import threading
-import time
-import random
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;pthread.h&gt;
+#include &lt;unistd.h&gt;
 
-buffer = []
-buffer_size = 5
-lock = threading.Lock()
-not_empty = threading.Condition(lock)
-not_full = threading.Condition(lock)
+#define BUFFER_SIZE 5
 
-def produtor():
-    global buffer
-    while True:
-        item = random.randint(1, 100)
-        with not_full:
-            while len(buffer) == buffer_size:
-                print("Buffer cheio! Produtor dorme...")
-                not_full.wait()  # sleep
-            buffer.append(item)
-            print(f"Produtor produziu {item}")
-            not_empty.notify()  # acorda consumidor
-        time.sleep(random.random())
+int buffer[BUFFER_SIZE];
+int count = 0;
 
-def consumidor():
-    global buffer
-    while True:
-        with not_empty:
-            while not buffer:
-                print("Buffer vazio! Consumidor dorme...")
-                not_empty.wait()  # sleep
-            item = buffer.pop(0)
-            print(f"Consumidor consumiu {item}")
-            not_full.notify()  # acorda produtor
-        time.sleep(random.random())
+pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t not_empty = PTHREAD_COND_INITIALIZER;
+pthread_cond_t not_full  = PTHREAD_COND_INITIALIZER;
+
+void *produtor(void *arg) {
+    int item = 0;
+    while (1) {
+        sleep(1);
+        item++;
+
+        pthread_mutex_lock(&lock);
+
+        while (count == BUFFER_SIZE) {
+            printf("Buffer cheio! Produtor dorme...\n");
+            pthread_cond_wait(&not_full, &lock);
+        }
+
+        buffer[count++] = item;
+        printf("Produtor produziu: %d\n", item);
+
+        pthread_cond_signal(&not_empty);
+        pthread_mutex_unlock(&lock);
+    }
+    return NULL;
+}
+
+void *consumidor(void *arg) {
+    while (1) {
+        pthread_mutex_lock(&lock);
+
+        while (count == 0) {
+            printf("Buffer vazio! Consumidor dorme...\n");
+            pthread_cond_wait(&not_empty, &lock);
+        }
+
+        int item = buffer[--count];
+        printf("Consumidor consumiu: %d\n", item);
+
+        pthread_cond_signal(&not_full);
+        pthread_mutex_unlock(&lock);
+
+        sleep(2);
+    }
+    return NULL;
+}
+
+int main() {
+    pthread_t t1, t2;
+
+    pthread_create(&t1, NULL, produtor, NULL);
+    pthread_create(&t2, NULL, consumidor, NULL);
+
+    pthread_join(t1, NULL);
+    pthread_join(t2, NULL);
+
+    return 0;
+}
       </code></pre>
     </section>
 
